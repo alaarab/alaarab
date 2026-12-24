@@ -21,10 +21,11 @@ export function SiteNav() {
 }
 
 /** The same linen and stitched rules as the accepted home and project pages. */
-export function Page({ title, eyebrow, lead, children, actions }: {
+export function Page({ title, eyebrow, lead, contact, children, actions }: {
   title: string;
   eyebrow?: string;
   lead?: string;
+  contact?: ReactNode;
   children?: ReactNode;
   actions?: ReactNode;
 }) {
@@ -39,6 +40,7 @@ export function Page({ title, eyebrow, lead, children, actions }: {
           <h1 className={styles.pageTitle}>{title}</h1>
           <Divider pattern="running" className={styles.headDivider} />
           {lead && <p className={styles.lead}>{lead}</p>}
+          {contact && <p className={styles.headContact}>{contact}</p>}
           {actions && <div className={styles.documentActions} data-print-hide>{actions}</div>}
         </header>
         {children}

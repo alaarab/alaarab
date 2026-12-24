@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { projects } from "../../src/data/siteContent";
+import { projects, siteMeta } from "../../src/data/siteContent";
 import { allRoutes, SITE_ORIGIN } from "../../src/lib/routeMeta";
 import { externalLinks } from "../../src/site/util";
 
@@ -142,6 +142,12 @@ test("aliases redirect to canonical routes and all unknown pages share the Embro
       expect(resolved.status()).toBe(200);
     }
   }
+  // Blog pages come from the database, so they only ever had the slash alias.
+  for (const path of ["/blog", "/blog/some-post"]) {
+    const response = await request.get(`${path}/?from=legacy`, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(308);
+    expect(response.headers().location).toBe(`${path}?from=legacy`);
+  }
   for (const path of ["/not-a-page", "/projects/not-a-project", "/lab/embroidery", "/removed/index.html"]) {
     const response = await page.goto(path);
     expect(response?.status(), path).toBe(404);
@@ -157,6 +163,50 @@ test("aliases redirect to canonical routes and all unknown pages share the Embro
   await expect(page.getByRole("heading", { name: "Nothing here.", exact: true })).toBeVisible();
 });
 
+test("following a link opens the new page at its top, with focus on its heading", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/projects/phren");
+  const next = page.getByRole("navigation", { name: "More work" }).getByRole("link", { name: "Next" });
+  await next.focus();
+  const from = await page.evaluate(() => scrollY);
+  expect(from).toBeGreaterThan(0);
+
+  // Record every frame: a smooth scroll would pass through the middle of the page.
+  await page.evaluate(() => {
+    const seen: number[] = ((window as unknown as { seen: number[] }).seen = []);
+    const start = location.pathname;
+    const frame = () => {
+      if (location.pathname !== start) seen.push(scrollY);
+      if (seen.length < 20) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  await page.keyboard.press("Enter");
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).not.toHaveText("Phren");
+  await expect(heading).toBeFocused();
+  await page.waitForFunction(() => (window as unknown as { seen: number[] }).seen.length >= 20);
+  const seen = await page.evaluate(() => (window as unknown as { seen: number[] }).seen);
+  expect(seen.filter((y) => y > 0 && y < from)).toEqual([]);
+  expect(seen.at(-1)).toBe(0);
+
+  // Back returns to where the reader was.
+  await page.goBack();
+  await expect(heading).toHaveText("Phren");
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(from);
+});
+
+test("the skip link can be read when it takes focus", async ({ page }) => {
+  for (const path of ["/", "/projects", "/projects/mina"]) {
+    await page.goto(path);
+    await page.keyboard.press("Tab");
+    const skip = page.getByRole("link", { name: "Skip to content" });
+    await expect(skip).toBeFocused();
+    await expect(skip).toHaveCSS("background-color", "rgb(138, 50, 34)");
+    await expect(skip).toHaveCSS("color", "rgb(233, 225, 207)");
+  }
+});
+
 test("resume still prints its content with navigation and controls hidden", async ({ page }) => {
   await page.goto("/resume");
   await expect(page.getByRole("button", { name: "Print or save as PDF" })).toBeVisible();
@@ -165,4 +215,9 @@ test("resume still prints its content with navigation and controls hidden", asyn
   await expect(page.getByRole("navigation", { name: "Site", exact: true })).toBeHidden();
   await expect(page.getByRole("heading", { name: "Experience", exact: true })).toBeVisible();
   await expect(page.locator("#root > div")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+
+  // A saved or printed copy has to say how to reach him, in words.
+  for (const text of [siteMeta.location, siteMeta.email, "linkedin.com/in/ala-arab-a995b155", "alaarab.com"]) {
+    await expect(page.locator("main header").getByText(text, { exact: true })).toBeVisible();
+  }
 });

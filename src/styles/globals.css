@@ -12,10 +12,6 @@
   box-sizing: border-box;
 }
 
-html {
-  scroll-behavior: smooth;
-}
-
 body {
   margin: 0;
   min-width: 320px;
@@ -63,8 +59,19 @@ a {
   transition: transform 150ms ease;
 }
 
+/* Outranks the pages' own link colour, which matches this background. */
+.skip-link:any-link {
+  color: var(--bg);
+}
+
 .skip-link:focus {
   transform: translateY(0);
+}
+
+/* Headings take focus after navigation so reading starts there; they aren't controls. */
+h1:focus,
+main:focus {
+  outline: none;
 }
 
 button,
@@ -115,10 +122,6 @@ img {
     --shadow-sm: none;
   }
 
-  html {
-    scroll-behavior: auto;
-  }
-
   body {
     background: #ffffff !important;
     color: #111111;
@@ -136,7 +139,7 @@ img {
     text-decoration: underline;
   }
 
-  a[href^="http"]::after {
+  a[href^="http"]:not([data-print-url])::after {
     content: " (" attr(href) ")";
     font-size: 0.85em;
     color: #555;
@@ -158,6 +161,5 @@ img {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
   }
 }

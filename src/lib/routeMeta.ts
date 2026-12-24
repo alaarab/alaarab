@@ -153,6 +153,8 @@ export const notFoundMeta = NOT_FOUND_META;
 /** Static-host aliases resolve to the same public URL as client navigation. */
 export function canonicalPagePath(pathname: string): string | null {
   const path = pathname.replace(/\/index\.html$/, "/").replace(/\/+$/, "") || "/";
+  // Posts live in the database; the page itself answers 404 for unknown ones.
+  if (/^\/blog(\/[a-z0-9-]+)?$/.test(path)) return path;
   const meta = metaForPath(path);
   return meta === NOT_FOUND_META ? null : meta.path;
 }
