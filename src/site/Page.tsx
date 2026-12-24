@@ -3,7 +3,6 @@ import { Link, NavLink } from "react-router";
 import { SkipLink } from "../components/SkipLink";
 import { siteMeta } from "../data/siteContent";
 import { Divider } from "./stitch";
-import { FONT_HREF } from "./themes";
 import styles from "./embroidery.module.css";
 
 export function SiteNav() {
@@ -31,7 +30,6 @@ export function Page({ title, eyebrow, lead, contact, children, actions }: {
 }) {
   return (
     <div className={styles.root}>
-      <link rel="stylesheet" href={FONT_HREF} precedence="default" />
       <SkipLink />
       <SiteNav />
       <main id="main" className={styles.documentMain}>

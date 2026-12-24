@@ -45,7 +45,7 @@ test.describe("projects", () => {
       page.getByRole("heading", { level: 1, name: "Selected projects." }),
     ).toBeVisible();
 
-    const viewLinks = page.locator('main a[href^="/projects/"]');
+    const viewLinks = page.locator('main a[href^="/projects/"]:not([aria-hidden])');
     await expect(viewLinks).toHaveCount(15);
 
     await viewLinks.first().click();

@@ -254,6 +254,105 @@
   background: #d9d2c2;
 }
 
+/* ---------- Enlarging a screenshot ---------- */
+
+.enlarge {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: zoom-in;
+}
+
+/* The only sign on a touch screen that the picture opens. */
+.enlarge::after {
+  content: "";
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #f4efe3 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%233b2b1f' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M9.5 2.5h4v4M13.5 2.5l-4.5 4.5M6.5 13.5h-4v-4M2.5 13.5l4.5-4.5'/%3E%3C/svg%3E") center / 15px no-repeat;
+  box-shadow: 0 1px 4px rgba(59, 43, 31, 0.5);
+  opacity: 0;
+  transition: opacity 150ms;
+}
+
+.enlarge:hover::after,
+.enlarge:focus-visible::after {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .enlarge::after {
+    opacity: 1;
+  }
+}
+
+.fullSize {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #f4efe3;
+  color: var(--ink);
+}
+
+.fullSize[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+:root:has(.fullSize[open]) {
+  overflow: hidden;
+}
+
+.fullBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 16px;
+  border-bottom: 1px dashed var(--thread);
+  font-style: italic;
+  font-size: 1rem;
+}
+
+.fullPane {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.fullPane:focus-visible {
+  outline-offset: -4px;
+}
+
+/* Actual size, except where the window can show the whole width. */
+.fullPane img {
+  max-width: none;
+  height: auto;
+  margin: 0 auto;
+}
+
+.fullPane img[data-phone] {
+  max-width: 100%;
+}
+
+@media (min-width: 761px) {
+  .fullPane img {
+    max-width: 100%;
+  }
+}
+
 .mount[data-phone] .shot {
   border-radius: 7% / 3.3%;
 }
@@ -765,39 +864,26 @@
 .stage {
   position: relative;
   aspect-ratio: var(--ratio);
+  container-type: size;
 }
 
+/* The next step fades in on top; the last one stays until it is covered. */
 .layer {
   position: absolute;
   inset: 0;
   opacity: 0;
-  animation-duration: calc(var(--n) * 5s);
-  animation-delay: calc(var(--k) * 5s);
-  animation-iteration-count: infinite;
-  animation-timing-function: ease-in-out;
-  animation-fill-mode: backwards;
+  visibility: hidden;
+  transition: opacity 0s 400ms, visibility 0s 400ms;
 }
 
-.layer:first-child {
+.layer[data-current] {
+  z-index: 1;
   opacity: 1;
-}
-
-/* It starts once it has been seen, and the viewer can pause it. */
-.explainer[data-started] .layer {
-  animation-name: var(--anim);
-}
-
-.explainer[data-started] .steps li {
-  animation-name: var(--anim-cap);
-}
-
-.explainer[data-paused] .layer,
-.explainer[data-paused] .steps li {
-  animation-play-state: paused;
+  visibility: visible;
+  transition: opacity 400ms ease-in-out;
 }
 
 .layerPic {
-  position: relative;
   width: 100%;
   height: 100%;
   display: flex;
@@ -805,15 +891,12 @@
   justify-content: center;
 }
 
-.layerPic .shot {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  aspect-ratio: auto;
-  background: transparent;
+/* Fitted to the stage, so the ring's percentages are always of the image. */
+.layerPic .enlarge {
+  width: min(100cqw, 100cqh * var(--w) / var(--h));
 }
 
-.explainer[data-phone] .layerPic .shot {
+.explainer[data-phone] .shot {
   border-radius: 7% / 3.3%;
 }
 
@@ -829,13 +912,7 @@
 }
 
 .layerCaption {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  margin: 0;
+  display: none;
 }
 
 .stepNo {
@@ -855,20 +932,30 @@
   font-size: 1rem;
 }
 
-.steps li {
-  opacity: 0.45;
-  animation-duration: calc(var(--n) * 5s);
-  animation-delay: calc(var(--k) * 5s);
-  animation-iteration-count: infinite;
-  animation-fill-mode: backwards;
+.step {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 0 8px 14px;
+  border: 0;
+  border-left: 2px dashed transparent;
+  background: none;
+  font: inherit;
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
 }
 
-.steps li:first-child {
-  opacity: 1;
+.step:hover {
+  color: var(--ink);
 }
 
-.pause {
-  margin-top: 6px;
+.step[aria-current] {
+  border-left-color: var(--thread);
+  color: var(--ink);
+}
+
+.textButton {
   min-height: 44px;
   padding: 0 2px;
   background: none;
@@ -881,7 +968,14 @@
   cursor: pointer;
 }
 
-.pause:focus-visible {
+.pause {
+  margin-top: 6px;
+}
+
+.enlarge:focus-visible,
+.step:focus-visible,
+.fullPane:focus-visible,
+.textButton:focus-visible {
   outline: 2px dashed var(--focus);
   outline-offset: 4px;
 }
@@ -890,28 +984,26 @@
 @media (prefers-reduced-motion: reduce) {
   .stage {
     aspect-ratio: auto;
+    container-type: normal;
     display: flex;
     flex-direction: column;
     gap: 28px;
   }
 
-  .layer {
+  .layer,
+  .layer[data-current] {
     position: static;
     opacity: 1;
-    animation: none;
+    visibility: visible;
+    transition: none;
   }
 
-  .layerPic {
-    aspect-ratio: var(--ratio);
+  .layerPic .enlarge {
+    width: 100%;
   }
 
   .layerCaption {
-    position: static;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip-path: none;
-    white-space: normal;
+    display: block;
     margin: 10px 0 0;
     font-style: italic;
     font-size: 1rem;

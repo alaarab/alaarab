@@ -7,7 +7,7 @@ import { SkipLink } from "../components/SkipLink";
 import { Thumb } from "./mount";
 import { activeProjects, admEra, clientAndSchool, madeProjects } from "./status";
 import { Cloth, type DividerPattern, Divider, Knot, LabelStitch, Run, StitchedWords, thread } from "./stitch";
-import { FONT_HREF, projectPath, themeFor } from "./themes";
+import { projectPath, themeFor } from "./themes";
 import { visuals } from "./visuals";
 import styles from "./embroidery.module.css";
 
@@ -41,11 +41,20 @@ export function Entries({ list }: { list: Project[] }) {
   return (
     <ul className={styles.entries}>
       {list.map((p) => {
-        const hero = visuals[p.slug]?.hero[0];
+        const v = visuals[p.slug];
         const c = themeFor(p.slug).thread;
         return (
           <li key={p.slug} className={styles.entry}>
-            <div className={styles.entryThumb}>{hero ? <Thumb shot={hero} c={c} /> : <Knot c={c} className={styles.entryKnot} />}</div>
+            <div className={styles.entryThumb}>
+              {v ? (
+                // The title beside it is the same link, so this one is for pointers only.
+                <Link to={projectPath(p.slug)} aria-hidden="true" tabIndex={-1}>
+                  <Thumb shot={v.hero[0]} src={v.thumb} c={c} />
+                </Link>
+              ) : (
+                <Knot c={c} className={styles.entryKnot} />
+              )}
+            </div>
             <div className={styles.entryText}>
               <p className={styles.otherHead}>
                 <Link to={projectPath(p.slug)}>{p.title}</Link>
@@ -70,7 +79,6 @@ export function EmbroideryHome() {
 
   return (
     <div className={styles.root}>
-      <link rel="stylesheet" href={FONT_HREF} precedence="default" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: personJsonLd }} />
       <SkipLink />
 

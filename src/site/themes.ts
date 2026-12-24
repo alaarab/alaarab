@@ -3,9 +3,6 @@ import { thread as t } from "./stitch";
 export const BASE = "/";
 export const projectPath = (slug: string) => `/projects/${slug}`;
 
-export const FONT_HREF =
-  "https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Alegreya+SC:wght@500&display=swap";
-
 export interface Theme {
   /** Thread colour for the page: rules, knots, the mat border. */
   thread: string;

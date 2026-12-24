@@ -10,7 +10,7 @@ import type { Post, PostBlock, PostRef, PostSummary } from "../types";
 import { useBlogPage } from "./blogData";
 import { PageFoot, TopNav } from "./chrome";
 import { Divider, thread } from "./stitch";
-import { FONT_HREF, projectPath } from "./themes";
+import { projectPath } from "./themes";
 import { projectBySlug } from "./util";
 import styles from "./embroidery.module.css";
 
@@ -114,7 +114,6 @@ function Dateline({ date, minutes }: { date: string; minutes: number }) {
 function BlogPage({ children }: { children: ReactNode }) {
   return (
     <div className={styles.root}>
-      <link rel="stylesheet" href={FONT_HREF} precedence="default" />
       <TopNav />
       {children}
       <PageFoot />
