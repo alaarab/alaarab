@@ -8,9 +8,16 @@ import type { PostBlock } from "../types";
  *   - item  (or * item)   1. item
  *   > quoted line         > -- who said it   (last line, optional)
  *   ```ts                 a fenced code block, blank lines kept, until ```
+ *                         (anything after the language name is ignored)
  *
  * Inline, only [label](href) and `code` mean anything; see Inline in Blog.tsx.
  */
+
+// Paragraphs stop at exactly the lines these match. A line that only looks like
+// a fence or heading ("## ", "```x```") is text, so every pass consumes a line.
+const FENCE = /^```\s*([^\s`]*)[^`]*$/;
+const HEADING = /^(#{2,3})\s+(\S.*?)\s*#*\s*$/;
+
 export function parsePostSource(source: string): PostBlock[] {
   const lines = source.replace(/\r\n?/g, "\n").split("\n");
   const blocks: PostBlock[] = [];
@@ -24,7 +31,7 @@ export function parsePostSource(source: string): PostBlock[] {
       continue;
     }
 
-    const fence = line.match(/^```\s*([\w+-]*)\s*$/);
+    const fence = line.match(FENCE);
     if (fence) {
       const code: string[] = [];
       k += 1;
@@ -37,7 +44,7 @@ export function parsePostSource(source: string): PostBlock[] {
       continue;
     }
 
-    const heading = line.match(/^(#{2,3})\s+(.+?)\s*#*\s*$/);
+    const heading = line.match(HEADING);
     if (heading) {
       blocks.push({ type: heading[1].length === 2 ? "h2" : "h3", text: heading[2] });
       k += 1;
@@ -46,7 +53,7 @@ export function parsePostSource(source: string): PostBlock[] {
 
     // The rest of the block: every line up to a blank line, fence or heading.
     const group: string[] = [];
-    while (k < lines.length && lines[k].trim() && !/^```/.test(lines[k]) && !/^#{2,3}\s/.test(lines[k])) {
+    while (k < lines.length && lines[k].trim() && !FENCE.test(lines[k]) && !HEADING.test(lines[k])) {
       group.push(lines[k].trim());
       k += 1;
     }

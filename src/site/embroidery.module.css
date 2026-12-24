@@ -147,6 +147,7 @@
 .contactLine a,
 .signatureLinks a,
 .pageContact a,
+.headContact a,
 .credit a,
 .outLinks a,
 .topNav a,
@@ -587,6 +588,15 @@
   max-width: 1120px;
   margin: 0 auto;
   padding-top: clamp(24px, 6vh, 56px);
+}
+
+.headContact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 24px;
+  margin: 12px 0 0;
 }
 
 .documentActions {
@@ -1510,6 +1520,10 @@
 
   .lead {
     font-size: 12pt;
+  }
+
+  .headContact a {
+    min-height: 0;
   }
 
   .documentSections {

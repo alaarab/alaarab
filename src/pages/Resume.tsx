@@ -1,13 +1,28 @@
 import { Link } from "react-router";
 import { educationItems, experienceItems, projects, siteMeta } from "../data/siteContent";
 import { personJsonLd } from "../lib/personSchema";
+import { SITE_ORIGIN } from "../lib/routeMeta";
 import { Page } from "../site/Page";
 import { projectPath } from "../site/themes";
 import styles from "../site/embroidery.module.css";
 
+/** An address as people write it: no scheme, no www, no trailing slash. */
+const bareUrl = (href: string) => href.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+
+/** Spelled out, because a printed or saved copy loses the footer and its links. */
+const contact = (
+  <>
+    <span>{siteMeta.location}</span>
+    <a href={siteMeta.emailHref}>{siteMeta.email}</a>
+    {[siteMeta.linkedinHref, SITE_ORIGIN].map((href) => (
+      <a key={href} href={href} data-print-url>{bareUrl(href)}</a>
+    ))}
+  </>
+);
+
 export function Resume() {
   return (
-    <Page title={siteMeta.name} eyebrow="Resume" lead={siteMeta.title} actions={
+    <Page title={siteMeta.name} eyebrow="Resume" lead={siteMeta.title} contact={contact} actions={
       <button type="button" className={styles.printButton} onClick={() => window.print()}>Print or save as PDF</button>
     }>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: personJsonLd }} />

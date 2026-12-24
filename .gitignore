@@ -19,8 +19,8 @@
 *.log
 
 # local env files
-.env
-.env.*.local
+.env*
+!.env.example
 
 # blog database (server-side posts and sessions)
 /data

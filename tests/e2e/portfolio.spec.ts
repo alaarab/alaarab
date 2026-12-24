@@ -336,6 +336,15 @@ test.describe("blog", () => {
     await expect(page.locator('meta[property="og:type"]')).toHaveAttribute("content", "article");
   });
 
+  test("typing a heading by hand keeps the editor responsive", async ({ page }) => {
+    await page.goto("/write");
+    await page.evaluate(() => fetch("/auth/test-login", { method: "POST" }));
+    await page.goto("/write/new");
+    await page.getByLabel("Post", { exact: true }).pressSequentially("## Typed");
+    await page.getByRole("button", { name: "Preview" }).click();
+    await expect(page.getByRole("heading", { level: 2, name: "Typed" })).toBeVisible();
+  });
+
   test("writes are refused from other origins, and published slugs are fixed", async ({ page }) => {
     await page.goto("/write");
     await page.evaluate(() => fetch("/auth/test-login", { method: "POST" }));
