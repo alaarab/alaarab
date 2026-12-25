@@ -73,16 +73,15 @@ for (const route of allRoutes()) {
 await Bun.write(join(distDir, "404.html"), renderRoute(notFoundMeta));
 
 // OG cards aren't referenced from index.html, so the bundler doesn't copy
-// them: the site card plus one per project (tinted with its accent).
+// them: the site card plus one per project.
 await Bun.write(
   join(distDir, "og.png"),
   Bun.file(join(repoRoot, "public", "og.png")),
 );
-// The web manifest names /favicon.ico; the bundler only emits a hashed copy.
-await Bun.write(
-  join(distDir, "favicon.ico"),
-  Bun.file(join(repoRoot, "public", "favicon.ico")),
-);
+// The web manifest names these; the bundler only emits hashed copies, if any.
+for (const icon of ["favicon.ico", "icons/icon-192.png", "icons/icon-512.png"]) {
+  await Bun.write(join(distDir, icon), Bun.file(join(repoRoot, "public", icon)));
+}
 for (const project of projects) {
   await Bun.write(
     join(distDir, "og", `${project.slug}.png`),

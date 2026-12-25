@@ -129,9 +129,9 @@ if (isProd) {
         const resolved = join(DIST, pathname);
         if (pathname === "/" || !resolved.startsWith(DIST)) return notFound(req);
         if (!(await Bun.file(resolved).exists())) return notFound(req);
-        // OG cards keep a stable name, so cache them for a day rather than
-        // forever; hashed bundles are content-addressed and immutable.
-        const cacheControl = pathname.startsWith("/og/")
+        // OG cards and icons keep a stable name, so cache them for a day rather
+        // than forever; hashed bundles are content-addressed and immutable.
+        const cacheControl = /^\/(og|icons)\//.test(pathname)
           ? "public, max-age=86400"
           : "public, max-age=31536000, immutable";
         return serveFile(req, resolved, { headers: { "cache-control": cacheControl } });

@@ -1,4 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { allRoutes } from "../../src/lib/routeMeta";
+
+/** Width and height from a PNG's header. */
+const pngSize = (png: Buffer) => [png.readUInt32BE(16), png.readUInt32BE(20)];
 
 test.describe("homepage", () => {
   test("leads with who Ala is, then the work", async ({ page }) => {
@@ -144,11 +148,29 @@ test.describe("prerendered metadata", () => {
     expect(phren).toContain("Persistent memory for AI coding agents");
   });
 
-  test("the Open Graph cards are real PNGs", async ({ request }) => {
-    for (const path of ["/og.png", "/og/phren.png"]) {
+  test("every route has a full-size Open Graph card", async ({ request }) => {
+    for (const path of new Set(allRoutes().map((route) => route.ogImage))) {
       const res = await request.get(path);
-      expect(res.status()).toBe(200);
-      expect(res.headers()["content-type"]).toContain("image/png");
+      expect(res.status(), path).toBe(200);
+      expect(res.headers()["content-type"], path).toContain("image/png");
+      expect(pngSize(await res.body()), path).toEqual([1200, 630]);
+    }
+  });
+
+  test("the home screen and manifest icons are served at their stated sizes", async ({ page, request }) => {
+    await page.goto("/");
+    const touch = await page.locator('link[rel="apple-touch-icon"]').getAttribute("href");
+    expect(pngSize(await (await request.get(touch!)).body())).toEqual([180, 180]);
+
+    const href = await page.locator('link[rel="manifest"]').getAttribute("href");
+    const { icons } = (await (await request.get(href!)).json()) as { icons: { src: string; sizes: string; type: string }[] };
+    const pngs = icons.filter((icon) => icon.type === "image/png");
+    expect(pngs).toHaveLength(2);
+    for (const icon of pngs) {
+      const res = await request.get(icon.src);
+      expect(res.status(), icon.src).toBe(200);
+      expect(res.headers()["cache-control"], icon.src).toBe("public, max-age=86400");
+      expect(pngSize(await res.body()).join("x")).toBe(icon.sizes);
     }
   });
 

@@ -1,288 +1,164 @@
 /**
- * Generates the Open Graph cards under public/: og.png (the site card) and
- * og/<slug>.png for each project, tinted with that project's accent color.
- * No image library: we paint into an RGBA buffer and hand-roll a PNG (zlib
- * IDAT via node:zlib), with a 5x7 bitmap font.
+ * Draws the pictures the site is known by elsewhere, in the site's own type,
+ * linen and stitching: the link preview cards (public/og.png and one per project
+ * in public/og/) and the icons (public/favicon.ico and public/icons/).
  *
- * Run with: bun scripts/generate-og.ts (or `bun run og`).
+ * Run with `bun run og` after changing a project's title, summary or main
+ * screenshot, and commit the results. Needs Playwright's Chromium, which the
+ * tests use too.
  */
-import { deflateSync } from "node:zlib";
-import { Buffer } from "node:buffer";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { type Page, chromium } from "@playwright/test";
 import { projects, siteMeta } from "../src/data/siteContent";
+import { themeFor } from "../src/site/themes";
+import { oneLine } from "../src/site/util";
+import { visuals } from "../src/site/visuals";
+import type { Project } from "../src/types";
 
-type RGB = [number, number, number];
+const root = join(import.meta.dir, "..");
+const INK = "#3b2b1f";
+const MUTED = "#5c4837";
+const MADDER = "#a3412d";
+const LABEL = "#f1ebdc";
 
-const WIDTH = 1200;
-const HEIGHT = 630;
-const MARGIN_X = 100;
-const MAX_TEXT_WIDTH = 1000;
+const dataUrl = (file: string, type: string) => `data:${type};base64,${readFileSync(file).toString("base64")}`;
+const font = (name: string) => dataUrl(join(root, "src/site/assets/fonts", name), "font/woff2");
+const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-const BG: RGB = [8, 11, 8]; // --bg #080b08
-const INK: RGB = [233, 243, 233]; // --ink #e9f3e9
-const INK_SOFT: RGB = [167, 189, 169]; // --ink-soft #a7bda9
-const INK_DIM: RGB = [98, 117, 95]; // --ink-dim #62755f
-const SITE_ACCENT: RGB = [54, 226, 122]; // --accent #36e27a
+const FACES = `
+  @font-face { font-family: Alegreya; font-weight: 400 600; src: url(${font("alegreya.woff2")}); }
+  @font-face { font-family: Alegreya; font-style: italic; font-weight: 400 500; src: url(${font("alegreya-italic.woff2")}); }`;
 
-const px = new Uint8Array(WIDTH * HEIGHT * 4);
+// --- Link preview cards -----------------------------------------------------
 
-function setPixel(x: number, y: number, color: RGB, alpha = 255): void {
-  if (x < 0 || y < 0 || x >= WIDTH || y >= HEIGHT) return;
-  const i = (y * WIDTH + x) * 4;
-  if (alpha >= 255) {
-    px[i] = color[0];
-    px[i + 1] = color[1];
-    px[i + 2] = color[2];
-    px[i + 3] = 255;
-    return;
-  }
-  const sa = alpha / 255;
-  px[i] = Math.round(color[0] * sa + px[i] * (1 - sa));
-  px[i + 1] = Math.round(color[1] * sa + px[i + 1] * (1 - sa));
-  px[i + 2] = Math.round(color[2] * sa + px[i + 2] * (1 - sa));
-  px[i + 3] = 255;
+/** A summary short enough to read in a small preview: its first sentence, or
+ *  the opening clause of a long one. */
+function cardLine(p: Project): string {
+  const line = oneLine(p);
+  if (line.length <= 110) return line;
+  const clause = line.split(/: |, (?=with |this time |plus )/)[0];
+  return /[.!?]$/.test(clause) ? clause : `${clause}.`;
 }
 
-function fillRect(
-  x0: number,
-  y0: number,
-  w: number,
-  h: number,
-  color: RGB,
-  alpha = 255,
-): void {
-  for (let y = y0; y < y0 + h; y++) {
-    for (let x = x0; x < x0 + w; x++) setPixel(x, y, color, alpha);
-  }
-}
-
-function hexToRgb(hex: string): RGB {
-  const v = hex.replace("#", "");
-  return [
-    Number.parseInt(v.slice(0, 2), 16),
-    Number.parseInt(v.slice(2, 4), 16),
-    Number.parseInt(v.slice(4, 6), 16),
-  ];
-}
-
-// 5x7 bitmap font: uppercase, digits, and the punctuation the cards use.
-const GLYPHS: Record<string, string[]> = {
-  " ": ["     ", "     ", "     ", "     ", "     ", "     ", "     "],
-  "-": ["     ", "     ", "     ", "#####", "     ", "     ", "     "],
-  ".": ["     ", "     ", "     ", "     ", "     ", " ##  ", " ##  "],
-  A: [".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
-  B: ["####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."],
-  C: [".####", "#....", "#....", "#....", "#....", "#....", ".####"],
-  D: ["####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."],
-  E: ["#####", "#....", "#....", "####.", "#....", "#....", "#####"],
-  F: ["#####", "#....", "#....", "####.", "#....", "#....", "#...."],
-  G: [".####", "#....", "#....", "#.###", "#...#", "#...#", ".###."],
-  H: ["#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
-  I: ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "#####"],
-  J: ["..###", "...#.", "...#.", "...#.", "#..#.", "#..#.", ".##.."],
-  K: ["#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#"],
-  L: ["#....", "#....", "#....", "#....", "#....", "#....", "#####"],
-  M: ["#...#", "##.##", "#.#.#", "#.#.#", "#...#", "#...#", "#...#"],
-  N: ["#...#", "##..#", "#.#.#", "#.#.#", "#..##", "#...#", "#...#"],
-  O: [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
-  P: ["####.", "#...#", "#...#", "####.", "#....", "#....", "#...."],
-  Q: [".###.", "#...#", "#...#", "#...#", "#.#.#", "#..#.", ".##.#"],
-  R: ["####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"],
-  S: [".####", "#....", "#....", ".###.", "....#", "....#", "####."],
-  T: ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."],
-  U: ["#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
-  V: ["#...#", "#...#", "#...#", "#...#", "#...#", ".#.#.", "..#.."],
-  W: ["#...#", "#...#", "#...#", "#.#.#", "#.#.#", "##.##", "#...#"],
-  X: ["#...#", "#...#", ".#.#.", "..#..", ".#.#.", "#...#", "#...#"],
-  Y: ["#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.."],
-  Z: ["#####", "....#", "...#.", "..#..", ".#...", "#....", "#####"],
-  "0": [".###.", "#..##", "#.#.#", "#.#.#", "##..#", "#...#", ".###."],
-  "1": ["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."],
-  "2": [".###.", "#...#", "....#", "..##.", ".#...", "#....", "#####"],
-  "3": ["#####", "...#.", "..#..", "...#.", "....#", "#...#", ".###."],
-  "4": ["...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."],
-  "5": ["#####", "#....", "####.", "....#", "....#", "#...#", ".###."],
-  "6": [".###.", "#....", "#....", "####.", "#...#", "#...#", ".###."],
-  "7": ["#####", "....#", "...#.", "..#..", ".#...", ".#...", ".#..."],
-  "8": [".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."],
-  "9": [".###.", "#...#", "#...#", ".####", "....#", "....#", ".###."],
-};
-
-function textCells(text: string): number {
-  // 5px per glyph + 1px gap, minus the trailing gap.
-  return text.length * 6 - 1;
-}
-
-function drawChar(
-  x: number,
-  y: number,
-  ch: string,
-  scale: number,
-  color: RGB,
-): void {
-  const rows = GLYPHS[ch] ?? GLYPHS[" "];
-  for (let r = 0; r < rows.length; r++) {
-    const row = rows[r];
-    for (let c = 0; c < row.length; c++) {
-      if (row[c] === "#") {
-        fillRect(x + c * scale, y + r * scale, scale, scale, color);
-      }
-    }
-  }
-}
-
-function drawText(
-  x: number,
-  y: number,
-  text: string,
-  scale: number,
-  color: RGB,
-): void {
-  let cursor = x;
-  for (const ch of text.toUpperCase()) {
-    drawChar(cursor, y, ch, scale, color);
-    cursor += 6 * scale;
-  }
-}
-
-/** Largest scale (capped) at which `text` fits within MAX_TEXT_WIDTH. */
-function fitScale(text: string, max: number): number {
-  const scale = Math.floor(MAX_TEXT_WIDTH / textCells(text.toUpperCase()));
-  return Math.max(6, Math.min(max, scale));
-}
-
-interface CardOptions {
-  eyebrow?: string;
+interface Card {
   title: string;
-  subtitle: string;
-  footer: string;
-  accent: RGB;
+  line: string;
+  sign: string;
+  thread: string;
+  ground: string;
+  shot?: { file: string; w: number; h: number };
 }
 
-function renderCard(opts: CardOptions): Buffer {
-  fillRect(0, 0, WIDTH, HEIGHT, BG);
+function cardHtml({ title, line, sign, thread, ground, shot }: Card): string {
+  const shape = !shot ? "words" : shot.w / shot.h > 3 ? "strip" : shot.h > shot.w ? "phone" : "wide";
+  return `<style>${FACES}
+    * { box-sizing: border-box; margin: 0; }
+    body { width: 1200px; height: 630px; background: ${ground}; color: ${INK}; font-family: Alegreya; }
+    svg { position: absolute; inset: 20px; width: 1160px; height: 590px; overflow: visible; }
+    main { position: absolute; inset: 20px; padding: 0 44px; display: flex; align-items: center; gap: 44px; }
+    div { flex: 1; min-width: 0; }
+    h1 { font-weight: 500; font-size: 92px; line-height: 1; text-wrap: balance; }
+    p { margin-top: 22px; font-size: 38px; line-height: 1.25; text-wrap: balance; }
+    p.sign { margin-top: 28px; font-size: 30px; font-style: italic; color: ${MUTED}; }
+    img { display: block; flex: none; border: 14px solid #f4efe3; box-shadow: 0 14px 26px -12px rgba(59,43,31,.5), 0 3px 8px -2px rgba(59,43,31,.25); }
+    .words h1 { font-size: ${title.length > 18 ? 88 : 116}px; }
+    .words p { font-size: 42px; max-width: 980px; }
+    .words p.sign { font-size: 32px; }
+    .wide img { width: 610px; }
+    .wide p { font-size: 34px; }
+    .wide p.sign { font-size: 28px; }
+    .phone { padding-right: 70px; }
+    .phone img { height: 500px; }
+    .strip { flex-direction: column; align-items: stretch; justify-content: center; gap: 34px; }
+    .strip div { flex: none; }
+    .strip h1 { font-size: 84px; }
+    .strip p { margin-top: 14px; font-size: 32px; }
+    .strip p.sign { margin-top: 16px; font-size: 28px; }
+    .strip img { width: 880px; }
+  </style>
+  <svg><rect width="100%" height="100%" rx="4" fill="none" stroke="${thread}" stroke-width="4" stroke-dasharray="16 11" stroke-linecap="round"/></svg>
+  <main class="${shape}">
+    <div><h1>${escape(title)}</h1><p>${escape(line)}</p><p class="sign">${escape(sign)}</p></div>
+    ${shot ? `<img src="${dataUrl(shot.file, "image/webp")}">` : ""}
+  </main>`;
+}
 
-  // Warm radial glow in the top-left, tinted with the card's accent.
-  const glowX = 130;
-  const glowY = 80;
-  const glowR = 620;
-  for (let y = 0; y < HEIGHT; y++) {
-    for (let x = 0; x < WIDTH; x++) {
-      const d = Math.hypot(x - glowX, y - glowY);
-      const t = Math.max(0, 1 - d / glowR);
-      if (t > 0) setPixel(x, y, opts.accent, Math.round(t * t * 0.4 * 255));
-    }
+// --- Icons ------------------------------------------------------------------
+
+/** A linen A on madder. The stitched edge only appears where there is room for
+ *  it, and `bleed` squares the corners for systems that cut their own. */
+function iconSvg(size: number, bleed: boolean): string {
+  const stitch = size >= 32;
+  const large = size >= 100;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 64 64" style="display:block">
+    <rect width="64" height="64" rx="${bleed ? 0 : 10}" fill="${MADDER}"/>
+    ${stitch ? `<rect x="5" y="5" width="54" height="54" rx="5" fill="none" stroke="${LABEL}" stroke-width="${large ? 1.6 : 2.6}" stroke-dasharray="${large ? "5 4" : "7 5.3"}" stroke-linecap="round"/>` : ""}
+    <text x="32" y="${stitch ? 48.5 : 53}" text-anchor="middle" font-family="Alegreya" font-weight="600" font-size="${stitch ? 50 : 62}" fill="${LABEL}" stroke="${LABEL}" stroke-width="${stitch ? 0 : 1.6}">A</text>
+  </svg>`;
+}
+
+/** An .ico holding PNG images, which every current browser reads. */
+function ico(images: { size: number; png: Buffer }[]): Buffer {
+  const head = Buffer.alloc(6 + 16 * images.length);
+  head.writeUInt16LE(1, 2);
+  head.writeUInt16LE(images.length, 4);
+  let offset = head.length;
+  images.forEach(({ size, png }, i) => {
+    const at = 6 + 16 * i;
+    head.writeUInt8(size, at);
+    head.writeUInt8(size, at + 1);
+    head.writeUInt16LE(1, at + 4);
+    head.writeUInt16LE(32, at + 6);
+    head.writeUInt32LE(png.length, at + 8);
+    head.writeUInt32LE(offset, at + 12);
+    offset += png.length;
+  });
+  return Buffer.concat([head, ...images.map((i) => i.png)]);
+}
+
+// --- Draw -------------------------------------------------------------------
+
+async function draw(page: Page, html: string, width: number, height: number): Promise<Buffer> {
+  await page.setViewportSize({ width, height });
+  await page.setContent(html);
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await Promise.all([...document.images].map((img) => img.decode()));
+  });
+  return page.screenshot({ omitBackground: true });
+}
+
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage();
+  const card = async (file: string, c: Card) => Bun.write(join(root, "public", file), await draw(page, cardHtml(c), 1200, 630));
+
+  await card("og.png", {
+    title: siteMeta.name,
+    line: "Full-stack developer, Los Angeles",
+    sign: "alaarab.com",
+    thread: MADDER,
+    ground: "#e9e1cf",
+  });
+  for (const p of projects) {
+    const shot = visuals[p.slug]?.hero[0];
+    await card(`og/${p.slug}.png`, {
+      title: p.title,
+      line: cardLine(p),
+      sign: `${siteMeta.name}, alaarab.com`,
+      ...themeFor(p.slug),
+      shot: shot && { file: shot.src, w: shot.w, h: shot.h },
+    });
+    console.log(`${p.title}: ${cardLine(p)}`);
   }
 
-  if (opts.eyebrow) drawText(MARGIN_X, 92, opts.eyebrow, 4, INK_DIM);
-
-  const titleScale = fitScale(opts.title, 15);
-  const titleY = 168;
-  drawText(MARGIN_X, titleY, opts.title, titleScale, INK);
-
-  const ruleY = titleY + 7 * titleScale + 30;
-  fillRect(MARGIN_X + 2, ruleY, 210, 9, opts.accent);
-
-  drawText(MARGIN_X + 2, ruleY + 28, opts.subtitle, 6, INK_SOFT);
-  drawText(MARGIN_X + 2, 476, opts.footer, 5, opts.accent);
-
-  return encodePng();
+  const icon = (size: number, bleed = false) =>
+    draw(page, `<style>${FACES} body { margin: 0; }</style>${iconSvg(size, bleed)}`, size, size);
+  const favicon = [];
+  for (const size of [16, 32, 48]) favicon.push({ size, png: await icon(size) });
+  await Bun.write(join(root, "public/favicon.ico"), ico(favicon));
+  for (const size of [180, 192, 512]) await Bun.write(join(root, `public/icons/icon-${size}.png`), await icon(size, true));
+} finally {
+  await browser.close();
 }
-
-// --- PNG encoding -----------------------------------------------------------
-
-function crc32Table(): Uint32Array {
-  const table = new Uint32Array(256);
-  for (let n = 0; n < 256; n++) {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    table[n] = c >>> 0;
-  }
-  return table;
-}
-
-const CRC_TABLE = crc32Table();
-
-function crc32(buf: Buffer): number {
-  let crc = 0xffffffff;
-  for (let i = 0; i < buf.length; i++) {
-    crc = CRC_TABLE[(crc ^ buf[i]) & 0xff] ^ (crc >>> 8);
-  }
-  return (crc ^ 0xffffffff) >>> 0;
-}
-
-function chunk(type: string, data: Buffer): Buffer {
-  const len = Buffer.alloc(4);
-  len.writeUInt32BE(data.length, 0);
-  const typeBuf = Buffer.from(type, "latin1");
-  const crc = Buffer.alloc(4);
-  crc.writeUInt32BE(crc32(Buffer.concat([typeBuf, data])), 0);
-  return Buffer.concat([len, typeBuf, data, crc]);
-}
-
-function encodePng(): Buffer {
-  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(WIDTH, 0);
-  ihdr.writeUInt32BE(HEIGHT, 4);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 6; // color type: RGBA
-
-  const raw = Buffer.alloc(HEIGHT * (1 + WIDTH * 4));
-  let o = 0;
-  for (let y = 0; y < HEIGHT; y++) {
-    raw[o++] = 0; // filter "none"
-    raw.set(px.subarray(y * WIDTH * 4, (y + 1) * WIDTH * 4), o);
-    o += WIDTH * 4;
-  }
-
-  return Buffer.concat([
-    signature,
-    chunk("IHDR", ihdr),
-    chunk("IDAT", deflateSync(raw, { level: 9 })),
-    chunk("IEND", Buffer.alloc(0)),
-  ]);
-}
-
-// --- generate ---------------------------------------------------------------
-
-await Bun.write(
-  "public/og.png",
-  renderCard({
-    title: "Ala Arab",
-    subtitle: "Full-stack developer",
-    footer: "alaarab.com",
-    accent: SITE_ACCENT,
-  }),
-);
-
-for (const project of projects) {
-  await Bun.write(
-    `public/og/${project.slug}.png`,
-    renderCard({
-      eyebrow: "Ala Arab",
-      title: project.title,
-      subtitle: project.category,
-      footer: "alaarab.com",
-      accent: project.accent ? hexToRgb(project.accent) : SITE_ACCENT,
-    }),
-  );
-}
-
-// Verify the font once so a typo can't ship silently.
-function preview(text: string): void {
-  const rows = ["", "", "", "", "", "", ""];
-  for (const ch of text.toUpperCase()) {
-    const g = GLYPHS[ch] ?? GLYPHS[" "];
-    for (let r = 0; r < 7; r++) rows[r] += `${g[r]} `;
-  }
-  console.log(`\n${text}`);
-  for (const r of rows) console.log(r.replace(/#/g, "█").replace(/ /g, "·"));
-}
-
-console.log(
-  `Wrote public/og.png + ${projects.length} project cards (public/og/<slug>.png) for ${siteMeta.name}`,
-);
-preview("ABCDEFGHIJKLM");
-preview("NOPQRSTUVWXYZ");
-preview("0123456789 -.");
