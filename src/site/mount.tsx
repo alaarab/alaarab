@@ -2,7 +2,8 @@
  * A real screenshot, untouched, on a cream mat sewn to the linen: a running-stitch
  * border, a cross-stitch tacking each corner, a soft shadow, and a caption below.
  */
-import { type CSSProperties, type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
+import { Enlarge } from "./Enlarge";
 import { LabelStitch, thread, useSewIn } from "./stitch";
 import type { Shot, Step, Video } from "./visuals";
 import styles from "./embroidery.module.css";
@@ -41,16 +42,7 @@ export function Mounted({ shot, eager = false, c = thread.walnut }: { shot: Shot
   return (
     <figure className={styles.mount} data-phone={shot.phone ? "" : undefined} style={{ "--ratio": `${shot.w} / ${shot.h}` } as CSSProperties}>
       <Mat c={c}>
-        <img
-          src={shot.src}
-          alt={shot.alt}
-          width={shot.w}
-          height={shot.h}
-          loading={eager ? "eager" : "lazy"}
-          fetchPriority={eager ? "high" : undefined}
-          decoding="async"
-          className={styles.shot}
-        />
+        <Enlarge shot={shot} eager={eager} />
       </Mat>
       <figcaption className={styles.caption}>{shot.caption}</figcaption>
     </figure>
@@ -79,11 +71,11 @@ export function Shots({ shots, eager = false, c }: { shots: Shot[]; eager?: bool
 }
 
 /** A small mounted thumbnail for the home page lists. */
-export function Thumb({ shot, c = thread.walnut }: { shot: Shot; c?: string }) {
+export function Thumb({ shot, src, c = thread.walnut }: { shot: Shot; src: string; c?: string }) {
   return (
     <div className={styles.thumb} data-phone={shot.phone ? "" : undefined} style={{ "--ratio": `${shot.w} / ${shot.h}` } as CSSProperties}>
       <Mat c={c} className={styles.thumbMat}>
-        <img src={shot.src} alt="" width={shot.w} height={shot.h} loading="lazy" decoding="async" className={styles.shot} />
+        <img src={src} alt="" width={shot.w} height={shot.h} loading="lazy" decoding="async" className={styles.shot} />
       </Mat>
     </div>
   );
@@ -101,50 +93,51 @@ export function MountedVideo({ video, c = thread.walnut }: { video: Video; c?: s
   );
 }
 
-/* Keyframes live in a hoisted <style>, because Bun's CSS modules rename keyframes
-   without renaming the animation names that use them. One set per step count. */
-const keyframes = (n: number) => {
-  const on = 100 / n;
-  return `@keyframes embroidery-step${n}{0%{opacity:0}${(on * 0.08).toFixed(2)}%{opacity:1}${(on * 0.92).toFixed(2)}%{opacity:1}${on.toFixed(2)}%{opacity:0}100%{opacity:0}}
-@keyframes embroidery-cap${n}{0%{opacity:.45}${(on * 0.08).toFixed(2)}%{opacity:1}${(on * 0.92).toFixed(2)}%{opacity:1}${on.toFixed(2)}%{opacity:.45}100%{opacity:.45}}`;
-};
+const STEP_MS = 5000;
 
 /**
  * Walks through a product in two to four real screenshots, one caption per step,
  * with a soft stitched ring on the part being described. It starts when it scrolls
- * into view and can be paused. With reduced motion it is a plain numbered list.
+ * into view and can be paused; choosing a caption shows its step and pauses there.
+ * With reduced motion it is a plain list of captioned screenshots.
  */
 export function Explainer({ steps, c = thread.walnut, label }: { steps: Step[]; c?: string; label: string }) {
   const [ref, inView] = useSewIn<HTMLElement>();
+  const [current, setCurrent] = useState(0);
   const [paused, setPaused] = useState(false);
+  const pause = () => setPaused(true);
   const n = steps.length;
   const first = steps[0];
+
+  useEffect(() => {
+    if (!inView || paused || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const next = setTimeout(() => setCurrent((k) => (k + 1) % n), STEP_MS);
+    return () => clearTimeout(next);
+  }, [inView, paused, current, n]);
+
   return (
     <figure
       ref={ref}
       className={styles.explainer}
       data-phone={first.phone ? "" : undefined}
-      data-started={inView ? "" : undefined}
-      data-paused={paused ? "" : undefined}
       aria-label={label}
-      style={{ "--n": n, "--ratio": `${first.w} / ${first.h}`, "--thread": c, "--anim": `embroidery-step${n}`, "--anim-cap": `embroidery-cap${n}` } as CSSProperties}
+      style={{ "--ratio": `${first.w} / ${first.h}`, "--thread": c } as CSSProperties}
     >
-      <style href={`embroidery-explainer-${n}`} precedence="default">
-        {keyframes(n)}
-      </style>
       <Mat c={c}>
         <div className={styles.stage}>
           {steps.map((s, k) => (
-            <div key={k} className={styles.layer} style={{ "--k": k } as CSSProperties}>
+            <div key={k} className={styles.layer} data-current={k === current ? "" : undefined}>
               <div className={styles.layerPic} style={{ "--ratio": `${s.w} / ${s.h}` } as CSSProperties}>
-                <img src={s.src} alt={s.alt} width={s.w} height={s.h} loading="lazy" decoding="async" className={styles.shot} />
-                {s.ring && (
-                  <span
-                    className={styles.ring}
-                    aria-hidden="true"
-                    style={{ left: `${s.ring.x}%`, top: `${s.ring.y}%`, width: `${s.ring.w}%`, height: `${s.ring.h}%` }}
-                  />
-                )}
+                {/* Decoded up front, or a step can appear before its picture does. */}
+                <Enlarge shot={s} decoding="sync" onOpen={pause} onFocus={pause}>
+                  {s.ring && (
+                    <span
+                      className={styles.ring}
+                      aria-hidden="true"
+                      style={{ left: `${s.ring.x}%`, top: `${s.ring.y}%`, width: `${s.ring.w}%`, height: `${s.ring.h}%` }}
+                    />
+                  )}
+                </Enlarge>
               </div>
               <p className={styles.layerCaption}>
                 <span className={styles.stepNo}>{k + 1}.</span> {s.caption}
@@ -153,14 +146,24 @@ export function Explainer({ steps, c = thread.walnut, label }: { steps: Step[]; 
           ))}
         </div>
       </Mat>
-      <ol className={styles.steps} aria-hidden="true">
+      <ol className={styles.steps}>
         {steps.map((s, k) => (
-          <li key={k} style={{ "--k": k } as CSSProperties}>
-            <span className={styles.stepNo}>{k + 1}.</span> {s.caption}
+          <li key={k}>
+            <button
+              type="button"
+              className={styles.step}
+              aria-current={k === current ? "step" : undefined}
+              onClick={() => {
+                setCurrent(k);
+                pause();
+              }}
+            >
+              <span className={styles.stepNo}>{k + 1}.</span> {s.caption}
+            </button>
           </li>
         ))}
       </ol>
-      <button type="button" className={styles.pause} onClick={() => setPaused((p) => !p)} aria-pressed={paused}>
+      <button type="button" className={`${styles.textButton} ${styles.pause}`} onClick={() => setPaused((p) => !p)}>
         {paused ? "Play the walkthrough" : "Pause the walkthrough"}
       </button>
     </figure>

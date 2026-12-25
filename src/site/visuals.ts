@@ -1,22 +1,30 @@
 /**
  * Real screenshots of the real products, keyed by slug. Projects not listed
  * here have no visual and render text only; never draw a stand-in.
+ *
+ * Images are WebP at quality 82. Thumbnails are 272px wide, or 112px for phone
+ * screens: twice their largest size in the project lists.
  */
-import atlasShell from "./assets/atlas-shell.jpg";
-import atlasWeb from "./assets/atlas-web-copilot.jpg";
+import atlasShell from "./assets/atlas-shell.webp";
+import atlasShellThumb from "./assets/atlas-shell-thumb.webp";
+import atlasWeb from "./assets/atlas-web-copilot.webp";
 import m4lDesign from "./assets/m4l-linear-phase-eq-design.svg";
-import m4lEq from "./assets/m4l-linear-phase-eq.jpg";
-import minaCalendar from "./assets/mina-calendar.jpg";
-import minaTodayImg from "./assets/mina-today.jpg";
-import minaTrends from "./assets/mina-trends.jpg";
+import m4lEq from "./assets/m4l-linear-phase-eq.webp";
+import m4lEqThumb from "./assets/m4l-linear-phase-eq-thumb.webp";
+import minaCalendar from "./assets/mina-calendar.webp";
+import minaTodayImg from "./assets/mina-today.webp";
+import minaTodayThumb from "./assets/mina-today-thumb.webp";
+import minaTrends from "./assets/mina-trends.webp";
 import minaTrailer from "./assets/mina-trailer.mp4";
-import minaTrailerPoster from "./assets/mina-trailer-poster.jpg";
-import mutterDesktop from "./assets/mutter-desktop-session.jpg";
-import phrenGraph from "./assets/phren-webui-graph.jpg";
-import phrenShellGraph from "./assets/phren-shell-graph.jpg";
-import phrenTasks from "./assets/phren-shell-tasks.jpg";
+import minaTrailerPoster from "./assets/mina-trailer-poster.webp";
+import mutterDesktop from "./assets/mutter-desktop-session.webp";
+import mutterDesktopThumb from "./assets/mutter-desktop-session-thumb.webp";
+import phrenGraph from "./assets/phren-webui-graph.webp";
+import phrenGraphThumb from "./assets/phren-webui-graph-thumb.webp";
+import phrenShellGraph from "./assets/phren-shell-graph.webp";
+import phrenTasks from "./assets/phren-shell-tasks.webp";
 import phrenSplash from "./assets/phren-splash.mp4";
-import phrenSplashPoster from "./assets/phren-splash-poster.jpg";
+import phrenSplashPoster from "./assets/phren-splash-poster.webp";
 
 export interface Shot {
   src: string;
@@ -47,8 +55,10 @@ export interface Video {
 export type Media = { shot: Shot } | { steps: Step[] } | { video: Video };
 
 export interface Visuals {
-  /** Shown small on the home page and large at the top of the project page. */
+  /** Large at the top of the project page. */
   hero: Shot[];
+  /** A small copy of the first hero shot, for the project lists. */
+  thumb: string;
   /** Real media paired with the problem, build and impact explanations. */
   pairs?: Partial<Record<"problem" | "build" | "impact", Media>>;
 }
@@ -81,6 +91,7 @@ const atlasShellShot: Shot = {
 export const visuals: Record<string, Visuals> = {
   phren: {
     hero: [phrenGraphShot],
+    thumb: phrenGraphThumb,
     pairs: {
       build: {
         steps: [
@@ -90,7 +101,7 @@ export const visuals: Record<string, Visuals> = {
             h: 680,
             alt: "Phren's terminal shell showing a braille-drawn graph of projects around a selected fragment, RetryPolicy, with its links listed at the side.",
             caption: "In the terminal, pick a fragment and see every project that links to it.",
-            ring: { x: 28, y: 36, w: 34, h: 22 },
+            ring: { x: 25.7, y: 31.7, w: 41.5, h: 32 },
           },
           {
             src: phrenTasks,
@@ -98,7 +109,7 @@ export const visuals: Record<string, Visuals> = {
             h: 680,
             alt: "Phren's terminal shell on the Tasks tab, listing active, queued and done tasks for a project.",
             caption: "Tasks for each project, kept as plain markdown: active, queue, done.",
-            ring: { x: 1, y: 11, w: 50, h: 16 },
+            ring: { x: 1, y: 10.1, w: 50, h: 28.7 },
           },
           {
             ...phrenGraphShot,
@@ -120,6 +131,7 @@ export const visuals: Record<string, Visuals> = {
     },
   },
   "m4l-builder": {
+    thumb: m4lEqThumb,
     hero: [
       {
         src: m4lEq,
@@ -143,10 +155,11 @@ export const visuals: Record<string, Visuals> = {
   },
   mina: {
     hero: [minaToday],
+    thumb: minaTodayThumb,
     pairs: {
       build: {
         steps: [
-          { ...minaToday, caption: "Log a feed, a diaper or sleep with one tap.", ring: { x: 3, y: 42, w: 94, h: 22 } },
+          { ...minaToday, caption: "Log a feed, a diaper or sleep with one tap.", ring: { x: 3, y: 59, w: 94, h: 17.5 } },
           {
             src: minaCalendar,
             w: 560,
@@ -154,7 +167,7 @@ export const visuals: Record<string, Visuals> = {
             phone: true,
             alt: "Mina's Calendar screen: a month view with a dot per logged event, and today's entries listed below.",
             caption: "Every day on a calendar, with the entries under it.",
-            ring: { x: 3, y: 17, w: 94, h: 26 },
+            ring: { x: 3, y: 16.5, w: 94, h: 42.5 },
           },
           {
             src: minaTrends,
@@ -163,7 +176,7 @@ export const visuals: Record<string, Visuals> = {
             phone: true,
             alt: "Mina's Trends screen: seven-day averages for feeds, diapers and sleep, with bar charts of bottle ounces and sleep hours per day.",
             caption: "Trends over the last week: feeds, sleep and diapers.",
-            ring: { x: 3, y: 24, w: 94, h: 19 },
+            ring: { x: 3, y: 20, w: 94, h: 11.5 },
           },
         ],
       },
@@ -182,11 +195,12 @@ export const visuals: Record<string, Visuals> = {
   },
   atlas: {
     hero: [atlasShellShot],
+    thumb: atlasShellThumb,
     pairs: {
       build: {
         steps: [
-          { ...atlasShellShot, caption: "In the terminal: the queue on the left, from markdown files on disk.", ring: { x: 2, y: 20, w: 44, h: 14 } },
-          { ...atlasShellShot, caption: "The selected ticket's fields and details, beside it.", ring: { x: 47, y: 20, w: 51, h: 38 } },
+          { ...atlasShellShot, caption: "In the terminal: the queue on the left, from markdown files on disk.", ring: { x: 2.5, y: 19.3, w: 43.5, h: 17.2 } },
+          { ...atlasShellShot, caption: "The selected ticket's fields and details, beside it.", ring: { x: 46.2, y: 19.3, w: 49.3, h: 64.7 } },
           {
             src: atlasWeb,
             w: 1440,
@@ -200,6 +214,7 @@ export const visuals: Record<string, Visuals> = {
     },
   },
   mutter: {
+    thumb: mutterDesktopThumb,
     hero: [
       {
         src: mutterDesktop,

@@ -6,6 +6,7 @@ import { NotFound } from "./pages/NotFound";
 import { Now } from "./pages/Now";
 import { Projects } from "./pages/Projects";
 import { Resume } from "./pages/Resume";
+import { Fonts } from "./site/fonts";
 import { BlogIndex, BlogPost } from "./site/Blog";
 import { EmbroideryHome } from "./site/Home";
 import { EmbroideryProject } from "./site/Project";
@@ -13,6 +14,7 @@ import { EmbroideryProject } from "./site/Project";
 export function App() {
   return (
     <>
+      <Fonts />
       <ScrollToTop />
       <RouteMetadata />
       <Routes>

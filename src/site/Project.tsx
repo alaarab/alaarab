@@ -5,7 +5,7 @@ import { externalLinks, projectBySlug } from "./util";
 import { Explainer, Mounted, MountedVideo, Shots } from "./mount";
 import { readingOrder } from "./status";
 import { Divider, Knot } from "./stitch";
-import { FONT_HREF, projectPath, themeFor } from "./themes";
+import { projectPath, themeFor } from "./themes";
 import { type Media, visuals } from "./visuals";
 import { SiteNav } from "./Page";
 import { SkipLink } from "../components/SkipLink";
@@ -38,7 +38,7 @@ function Explain({ id, title, text, media, c, label }: { id: string; title: stri
       </div>
       {media && (
         <div className={styles.explainMedia}>
-          <MediaBlock media={media} c={c} label={label} />
+          <MediaBlock key={label} media={media} c={c} label={label} />
         </div>
       )}
     </section>
@@ -69,7 +69,6 @@ export function EmbroideryProject() {
 
   return (
     <div className={styles.root} data-page={project.slug} style={{ "--ground": theme.ground, "--thread": c } as CSSProperties}>
-      <link rel="stylesheet" href={FONT_HREF} precedence="default" />
       <SkipLink />
       <SiteNav />
 

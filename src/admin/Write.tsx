@@ -4,7 +4,6 @@ import { projects, siteMeta } from "../data/siteContent";
 import { blogPath, formatDate, SLUG_PATTERN, toPost, today } from "../lib/posts";
 import { useDocumentTitle } from "../lib/useDocumentTitle";
 import { PostArticle } from "../site/Blog";
-import { FONT_HREF } from "../site/themes";
 import styles from "../site/embroidery.module.css";
 import type { PostInput, PostRecord } from "../types";
 import { api, ApiError, type Me } from "./api";
@@ -25,7 +24,6 @@ const SIGN_IN_ERRORS: Record<string, string> = {
 function Shell({ children }: { children: ReactNode }) {
   return (
     <div className={styles.root}>
-      <link rel="stylesheet" href={FONT_HREF} precedence="default" />
       <nav className={styles.topNav} aria-label="Site">
         <Link to="/" className={styles.topName}>
           Ala Arab
