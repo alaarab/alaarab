@@ -1,9 +1,11 @@
 import { Link } from "react-router";
-import { educationItems, experienceItems, projects, siteMeta } from "../data/siteContent";
+import { educationItems, experienceItems, siteMeta } from "../data/siteContent";
 import { personJsonLd } from "../lib/personSchema";
 import { SITE_ORIGIN } from "../lib/routeMeta";
 import { Page } from "../site/Page";
+import { activeProjects, madeProjects } from "../site/status";
 import { projectPath } from "../site/themes";
+import { oneLine } from "../site/util";
 import styles from "../site/embroidery.module.css";
 
 /** An address as people write it: no scheme, no www, no trailing slash. */
@@ -19,6 +21,9 @@ const contact = (
     ))}
   </>
 );
+
+/** The jobs above already cover the systems built at ADM; the rest is on /projects. */
+const selected = [...activeProjects, ...madeProjects].filter((p) => p.featured);
 
 export function Resume() {
   return (
@@ -46,16 +51,16 @@ export function Resume() {
         </section>
         <section className={styles.documentSection}>
           <h2 className={styles.expRole}>Projects</h2>
-          <ul className={styles.resumeEntries}>
-            {projects.map((item) => (
+          <ul className={styles.resumeProjects}>
+            {selected.map((item) => (
               <li key={item.slug}>
                 <h3 className={styles.otherHead}><Link to={projectPath(item.slug)}>{item.title}</Link></h3>
-                <p className={styles.expWhere}>{item.category}</p>
-                <p className={styles.entryMeta}>{item.year}, {item.status}</p>
-                <p>{item.summary}</p>
+                <p className={styles.entryMeta}>{item.category === "Current" ? item.status : item.category}, {item.year}</p>
+                <p>{oneLine(item)}</p>
               </li>
             ))}
           </ul>
+          <p className={`${styles.more} ${styles.resumeMore}`} data-print-hide><Link to="/projects">All projects</Link></p>
         </section>
         <section className={styles.documentSection}>
           <h2 className={styles.expRole}>Education</h2>
@@ -63,8 +68,8 @@ export function Resume() {
             {educationItems.map((item) => (
               <li key={item.school}>
                 <h3 className={styles.expRole}>{item.school}</h3>
+                <p className={styles.entryMeta}>{item.years}</p>
                 <p>{item.detail}</p>
-                <p className={styles.expWhere}>{item.years}</p>
               </li>
             ))}
           </ul>

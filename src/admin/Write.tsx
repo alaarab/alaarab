@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { projects, siteMeta } from "../data/siteContent";
 import { blogPath, formatDate, SLUG_PATTERN, toPost, today } from "../lib/posts";
@@ -7,6 +7,7 @@ import { PostArticle } from "../site/Blog";
 import styles from "../site/embroidery.module.css";
 import type { PostInput, PostRecord } from "../types";
 import { api, ApiError, type Me } from "./api";
+import { dropUnsaved, keepUnsaved, readUnsaved, type Unsaved } from "./unsaved";
 
 /**
  * The author's side of the blog: sign in with GitHub, then list, write, preview,
@@ -119,6 +120,7 @@ function PostsList({ me }: { me: Me }) {
             New post
           </Link>
         </p>
+        {readUnsaved(undefined) && <p className={styles.fieldHint}>You started a new post that isn't saved yet. New post picks it up.</p>}
       </header>
       {error && (
         <p className={styles.writeError} role="alert">
@@ -142,6 +144,7 @@ function PostsList({ me }: { me: Me }) {
                     · <Link to={blogPath(p.slug)}>View</Link>
                   </>
                 )}
+                {readUnsaved(p.slug) && " · Unsaved changes"}
               </span>
             </li>
           ))}
@@ -222,16 +225,29 @@ const describedBy = (id: string, hint: boolean, error: boolean) =>
 function Editor({ slug }: { slug?: string }) {
   const navigate = useNavigate();
   const location = useLocation();
+  // A post that was never saved starts from what this browser kept of it. An
+  // existing one is compared with the server's copy first, below.
+  const [restored, setRestored] = useState<Unsaved | null>(() => (slug ? null : readUnsaved(slug)));
   const [stored, setStored] = useState<PostRecord | null>(null);
-  const [form, setForm] = useState<PostInput>(blank);
-  const [slugTouched, setSlugTouched] = useState(Boolean(slug));
+  const [form, setForm] = useState<PostInput>(() => restored?.form ?? blank());
+  const [slugTouched, setSlugTouched] = useState(() => Boolean(slug) || form.slug !== slugify(form.title));
   const [loading, setLoading] = useState(Boolean(slug));
   const [busy, setBusy] = useState(false);
-  const [dirty, setDirty] = useState(false);
+  const [dirty, setDirty] = useState(Boolean(restored));
   const [tab, setTab] = useState<"edit" | "preview">("edit");
   const [status, setStatus] = useState<string>((location.state as { status?: string } | null)?.status ?? "");
-  const [error, setError] = useState<{ message: string; field?: keyof PostInput } | null>(null);
-  const [tagsText, setTagsText] = useState("");
+  const [error, setError] = useState<{ message: string; field?: keyof PostInput; signIn?: boolean } | null>(null);
+  const [tagsText, setTagsText] = useState(restored?.tagsText ?? "");
+  // What is on screen now, for a save that finishes after more was typed.
+  const current = useRef({ form, tagsText });
+  current.current = { form, tagsText };
+  const typedAt = useRef(restored?.at ?? 0);
+  const signingIn = useRef(false);
+
+  // The message came along with a first save. Shown once, not on every reload.
+  useEffect(() => {
+    if (location.state) navigate(location.pathname, { replace: true, state: null });
+  }, []);
 
   useEffect(() => {
     if (!slug) return;
@@ -239,8 +255,13 @@ function Editor({ slug }: { slug?: string }) {
       .get(slug)
       .then((p) => {
         setStored(p);
-        setForm({ ...p });
-        setTagsText(p.tags.join(", "));
+        const kept = readUnsaved(slug);
+        // A published post keeps its slug, whatever was typed before.
+        setForm(kept ? { ...kept.form, slug: p.draft ? kept.form.slug : p.slug } : { ...p });
+        setTagsText(kept ? kept.tagsText : p.tags.join(", "));
+        setRestored(kept);
+        typedAt.current = kept?.at ?? 0;
+        setDirty(Boolean(kept));
       })
       .catch((e: Error) => setError({ message: e.message }))
       .finally(() => setLoading(false));
@@ -248,13 +269,26 @@ function Editor({ slug }: { slug?: string }) {
 
   useEffect(() => {
     if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    const warn = (e: BeforeUnloadEvent) => {
+      if (!signingIn.current) e.preventDefault();
+    };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
+  useEffect(() => {
+    // Right after a save that changed the address, this editor is on its way out.
+    if (stored && stored.slug !== slug) return;
+    if (dirty) keepUnsaved(slug, { form, tagsText, at: typedAt.current, base: restored?.base ?? stored?.updatedAt });
+  }, [dirty, slug, form, tagsText, restored, stored]);
+
   const published = stored ? !stored.draft : false;
   const preview = useMemo(() => toPost({ ...form, title: form.title || "Untitled", summary: form.summary }), [form]);
+
+  function typed() {
+    typedAt.current = Date.now();
+    setDirty(true);
+  }
 
   function set<K extends keyof PostInput>(key: K, value: PostInput[K]) {
     setForm((f) => {
@@ -262,13 +296,14 @@ function Editor({ slug }: { slug?: string }) {
       if (key === "title" && !slugTouched && !published) next.slug = slugify(String(value));
       return next;
     });
-    setDirty(true);
+    typed();
   }
 
   async function save(draft: boolean, verb: string) {
     setBusy(true);
     setError(null);
     setStatus("");
+    const sent = current.current;
     const tags = tagsText
       .split(",")
       .map((t) => t.trim())
@@ -276,20 +311,47 @@ function Editor({ slug }: { slug?: string }) {
     const body: PostInput = { ...form, tags, draft, updated: form.updated || undefined };
     try {
       const saved = stored ? await api.update(stored.slug, body) : await api.create(body);
+      const now = current.current;
+      const typedSince = now.form !== sent.form || now.tagsText !== sent.tagsText;
       setStored(saved);
-      setForm({ ...saved });
-      setTagsText(saved.tags.join(", "));
-      setDirty(false);
-      const message = `${verb} at ${new Date().toLocaleTimeString()}.`;
+      setRestored(null);
+      dropUnsaved(slug);
+      if (typedSince) {
+        // Under the new address too: a first save moves the editor there.
+        keepUnsaved(saved.slug, { ...now, at: typedAt.current, base: saved.updatedAt });
+      } else {
+        setForm({ ...saved });
+        setTagsText(saved.tags.join(", "));
+        setDirty(false);
+      }
+      const message = `${verb} at ${new Date().toLocaleTimeString()}.${typedSince ? " What you typed since then isn't saved yet." : ""}`;
       setStatus(message);
       if (saved.slug !== slug) navigate(`/write/${saved.slug}`, { replace: true, state: { status: message } });
     } catch (e) {
       const err = e as ApiError;
-      setError({ message: err.message, field: err.field });
+      if (err.status === 401) {
+        const kept = readUnsaved(slug)?.form.source === current.current.form.source;
+        setError({
+          message: `Your sign-in has expired. ${kept ? "What you wrote is kept in this browser." : "This browser can't keep what you wrote, so copy it first."}`,
+          signIn: true,
+        });
+        signingIn.current = false;
+      } else setError({ message: err.message, field: err.field });
       if (err.field) document.getElementById(`post-${err.field}`)?.focus();
     } finally {
       setBusy(false);
     }
+  }
+
+  function discard() {
+    if (!window.confirm("Discard your unsaved changes? This can't be undone.")) return;
+    dropUnsaved(slug);
+    setRestored(null);
+    setForm(stored ? { ...stored } : blank());
+    setTagsText(stored ? stored.tags.join(", ") : "");
+    setSlugTouched(Boolean(stored));
+    setDirty(false);
+    setError(null);
   }
 
   async function remove() {
@@ -298,6 +360,7 @@ function Editor({ slug }: { slug?: string }) {
     setBusy(true);
     try {
       await api.remove(stored.slug);
+      dropUnsaved(slug);
       setDirty(false);
       navigate("/write");
     } catch (e) {
@@ -331,6 +394,7 @@ function Editor({ slug }: { slug?: string }) {
       <header className={styles.writeHead}>
         <p className={styles.notesMeta}>
           {stored ? (published ? "Published" : "Draft") : "Not saved yet"}
+          {stored && dirty && ", with unsaved changes"}
           {published && (
             <>
               {" "}
@@ -352,10 +416,27 @@ function Editor({ slug }: { slug?: string }) {
 
       <p className={styles.writeStatus} role="status" aria-live="polite">
         {status}
+        {restored && !status && (
+          <>
+            Restored your unsaved changes from {new Date(restored.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}.
+            {stored && restored.base !== stored.updatedAt && " The saved post has changed since then."}{" "}
+            <button type="button" className={styles.linkButton} onClick={discard}>
+              Discard them
+            </button>
+          </>
+        )}
       </p>
       {error && !error.field && (
         <p className={styles.writeError} role="alert">
           {error.message}
+          {error.signIn && (
+            <>
+              {" "}
+              <a href={`/auth/github?next=${encodeURIComponent(slug ? `/write/${slug}` : "/write/new")}`} onClick={() => (signingIn.current = readUnsaved(slug)?.form.source === form.source)}>
+                Sign in again to save it
+              </a>
+            </>
+          )}
         </p>
       )}
 
@@ -406,7 +487,7 @@ function Editor({ slug }: { slug?: string }) {
               value={tagsText}
               onChange={(e) => {
                 setTagsText(e.target.value);
-                setDirty(true);
+                typed();
               }}
             />
           </Field>
