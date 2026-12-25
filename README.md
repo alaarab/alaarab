@@ -2,7 +2,7 @@
 
 Full-stack developer in Los Angeles. I build web products and the internal tools that keep them running after launch, mostly in TypeScript and Python.
 
-This repo shares my name and doubles as my portfolio site. Here's what I've been building.
+This repo shares my name and doubles as my portfolio site, [alaarab.com](https://alaarab.com). Here's what I've been building.
 
 ## What I'm building
 
@@ -14,7 +14,7 @@ Persistent memory for AI coding agents. Findings, tasks, and patterns live as ma
 
 ### OGrid
 
-Spreadsheet behavior for any table. Headless React hooks for inline edit, range select, the fill handle, and copy/paste. Drop them on shadcn, Material, Fluent, or a plain old table element. MIT licensed.
+A React data grid with spreadsheet features built in: sorting, filtering, inline edit, range select, the fill handle, and copy/paste. Drop in the component, with Radix or Fluent UI adapters, or compose the hooks onto your own table. MIT licensed.
 
 [github.com/alaarab/ogrid](https://github.com/alaarab/ogrid)
 
@@ -26,15 +26,29 @@ Max for Live devices written in Python instead of clicked together in a GUI. Pur
 
 ### LiveMCP
 
-An MCP bridge for Ableton Live. Around 170 tools for driving sessions, clips, devices, and the mixer straight from an agent.
+An MCP bridge for Ableton Live. 220 tools for driving sessions, clips, devices, and the mixer straight from an agent.
 
 [github.com/alaarab/livemcp](https://github.com/alaarab/livemcp)
 
 A few of these come from the same place: I make music in Ableton, got annoyed at the tooling, and built what was missing.
 
+### Mina
+
+A newborn log for two phones. Feeds, diapers, and sleep logged by tap, widget, or Siri, shared through iCloud so both parents see the same log. Built for my own daughter, free and open source.
+
+[github.com/alaarab/mina](https://github.com/alaarab/mina)
+
+### Mutter
+
+A Mumble client for desktop, Mac, iOS, Android, and the web. Join a server, see who is around, and talk.
+
+[github.com/alaarab/mutter](https://github.com/alaarab/mutter)
+
 ### Atlas
 
-A full ITSM platform you run in the browser. On top of the ticket views, Atlas mirrors every ticket to disk as markdown and exposes them to any AI tool through MCP, so the same queue lives in your editor and your agents too. The markdown mirror is loopback-only with a read-only allowlist, with sigstore-signed releases and an SBOM. Private for now, but drop me a line if you want a look.
+A full ITSM platform you run in the browser. On top of the ticket views, Atlas mirrors every ticket to disk as markdown and exposes them to any AI tool through MCP, so the same queue lives in your editor and your agents too. The markdown mirror is loopback-only with a read-only allowlist, with sigstore-signed releases and an SBOM. Closed source, but publicly available.
+
+[alaarab.com/projects/atlas](https://alaarab.com/projects/atlas)
 
 ## Before the open-source detour
 
@@ -44,6 +58,7 @@ These days I'm rebuilding that ERP from scratch as Intrapath. React on Bun this 
 
 ## Contact
 
+- Site: [alaarab.com](https://alaarab.com)
 - Email: alaarab@gmail.com
 - LinkedIn: [ala-arab](https://www.linkedin.com/in/ala-arab-a995b155/)
 
@@ -60,6 +75,6 @@ bun dev
 
 Then open [localhost:3000](http://localhost:3000).
 
-Project content lives in `src/data/siteContent.ts`. The accepted Embroidery design lives in `src/site/embroidery.module.css`; `src/styles/globals.css` provides the shared reset. Home and project details live in `src/site/`, and supporting pages in `src/pages/` reuse the same linen and navigation. `bun run build` bundles the app, builds a server-render bundle, and prerenders one static HTML file per route (`scripts/prerender.ts`). Each one gets its own title, description, canonical URL, Open Graph card, and server-rendered body, so crawlers and social unfurlers get real content and metadata, not an empty shell. React hydrates the prerendered markup on the client. Unknown URLs return a real 404. `bun run og` regenerates the social cards under `public/og/`. Public routes are `/`, `/projects`, `/projects/:slug`, `/resume`, and `/now`. Trailing-slash and `index.html` aliases redirect to their canonical URLs; client navigation updates titles and social metadata. Run `bun run typecheck`, `bun run build`, and `bun run test -- --workers=2` before shipping anything; `bun start` builds and serves the static output.
+Project content lives in `src/data/siteContent.ts`. The accepted Embroidery design lives in `src/site/embroidery.module.css`; `src/styles/globals.css` provides the shared reset. Home and project details live in `src/site/`, and supporting pages in `src/pages/` reuse the same linen and navigation. `bun run build` bundles the app, builds a server-render bundle, and prerenders one static HTML file per route (`scripts/prerender.ts`). Each one gets its own title, description, canonical URL, Open Graph card, and server-rendered body, so crawlers and social unfurlers get real content and metadata, not an empty shell. React hydrates the prerendered markup on the client. Unknown URLs return a real 404. `bun run og` redraws the social cards under `public/og/` and the site icons; run it after changing a project's title, summary, or main screenshot. Public routes are `/`, `/projects`, `/projects/:slug`, `/resume`, `/now`, `/blog`, and `/blog/:slug`. Trailing-slash and `index.html` aliases redirect to their canonical URLs; client navigation updates titles and social metadata. Run `bun run typecheck`, `bun run build`, and `bun run test -- --workers=2` before shipping anything; `bun start` builds and serves the static output.
 
 Blog posts are written at `/write` and stored in SQLite. See [docs/blog.md](docs/blog.md) for sign-in and server setup.

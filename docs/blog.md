@@ -27,6 +27,11 @@ post itself. **Save draft** keeps it private; **Publish** puts it live.
 A published post can be edited, unpublished, or deleted. Its slug is fixed once
 published so links keep working.
 
+What you type is also kept in the browser you're writing in until it's saved. If
+you follow a link, close the tab, or your sign-in expires, opening the post again
+brings it back, with a button to discard it. The copy stays in that browser after
+signing out, so discard it on a computer that isn't yours.
+
 The post is written in a small markdown subset (`src/lib/postSource.ts`):
 
 ~~~

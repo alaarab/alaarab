@@ -758,6 +758,19 @@
   margin: 6px 0 8px;
 }
 
+.resumeProjects {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.resumeMore {
+  margin: 16px 0 0;
+}
+
 .root .topName {
   font-family: "Alegreya SC", "Alegreya", Georgia, serif;
   font-size: 1.2rem;
@@ -1427,6 +1440,10 @@
   color: var(--ground);
 }
 
+.writeError + .writeForm {
+  margin-top: 16px;
+}
+
 .writeForm {
   display: grid;
   gap: 20px;
@@ -1621,27 +1638,76 @@
   }
 
   .pageTitle {
-    font-size: 26pt;
+    font-size: 24pt;
+    margin: 0 0 4pt;
   }
 
   .lead {
     font-size: 12pt;
   }
 
-  .headContact a {
+  .headContact a,
+  .otherHead a {
     min-height: 0;
   }
 
+  .headContact {
+    margin-top: 4pt;
+  }
+
+  /* The resume fits two sheets, Letter or A4. */
   .documentSections {
-    margin-top: 24px;
-    gap: 24px;
+    max-width: none;
+    margin-top: 14pt;
+    gap: 14pt;
+    line-height: 1.38;
   }
 
   .documentSection > h2 {
     break-after: avoid;
+    padding-bottom: 3pt;
+    margin-bottom: 7pt;
   }
 
-  .resumeEntries li {
+  .resumeEntries,
+  .resumeProjects {
+    gap: 9pt;
+  }
+
+  /* Dates sit across from the title, so each entry is a line shorter. */
+  .resumeEntries li,
+  .resumeProjects li {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    column-gap: 16pt;
     break-inside: avoid;
   }
+
+  .resumeEntries li > *,
+  .resumeProjects li > * {
+    grid-column: 1 / -1;
+  }
+
+  .resumeEntries li > h3,
+  .resumeProjects li > h3 {
+    grid-area: 1 / 1;
+  }
+
+  .resumeEntries li > .entryMeta,
+  .resumeProjects li > .entryMeta {
+    grid-area: 1 / 2;
+    margin: 0;
+  }
+
+  .resumeEntries .expRole,
+  .resumeEntries .otherHead,
+  .resumeProjects .otherHead {
+    font-size: 12pt;
+  }
+
+  .expWhere {
+    margin: 0;
+  }
+
 }

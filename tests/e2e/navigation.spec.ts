@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { projects, siteMeta } from "../../src/data/siteContent";
+import { experienceItems, projects, siteMeta } from "../../src/data/siteContent";
 import { allRoutes, SITE_ORIGIN } from "../../src/lib/routeMeta";
 import { externalLinks } from "../../src/site/util";
 
@@ -224,6 +224,19 @@ test("the skip link can be read when it takes focus", async ({ page }) => {
     await expect(skip).toBeFocused();
     await expect(skip).toHaveCSS("background-color", "rgb(138, 50, 34)");
     await expect(skip).toHaveCSS("color", "rgb(233, 225, 207)");
+  }
+});
+
+test("the resume leads with the current job and prints on two pages", async ({ page }) => {
+  await page.goto("/resume");
+  const current = experienceItems[0];
+  expect(current.years).toContain("present");
+  const summary = page.locator("section").filter({ has: page.getByRole("heading", { name: "Summary", exact: true }) });
+  await expect(summary).toContainText(`${current.role} at ${current.company}`);
+  await expect(page.getByRole("link", { name: "All projects", exact: true })).toHaveAttribute("href", "/projects");
+  for (const format of ["Letter", "A4"]) {
+    const pdf = (await page.pdf({ format })).toString("latin1");
+    expect(pdf.match(/\/Type\s*\/Page\b/g), format).toHaveLength(2);
   }
 });
 

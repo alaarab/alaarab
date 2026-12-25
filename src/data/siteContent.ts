@@ -14,7 +14,7 @@ export const siteMeta: SiteMeta = {
   intro:
     "Mostly TypeScript and Python these days, across web apps, developer tooling, and audio software.",
   summary:
-    "Most of what I ship now is open source: persistent memory for AI agents, a React spreadsheet grid, a Python toolchain for Max for Live, an MCP bridge for Ableton, a Mumble client, and a newborn log for iPhone. Alongside those, a crypto reconciliation SaaS and a multi-tenant ERP. Before that, thirteen years at a consulting firm. I built Intranet there, an internal ERP that became the company's system of record (and a licensed product on the side), and grew the engineering team and infrastructure around it.",
+    "Systems Software Architect at Qualus Corp, working on database management systems for client portfolios and the internal tools that move data across the company. Before that, thirteen years at ADM Associates, where I built Intranet, an internal ERP that became the company's system of record (and a licensed product on the side), and grew the engineering team and infrastructure around it. Most of what I ship on my own is open source: persistent memory for AI agents, a React spreadsheet grid, tools for Ableton and Max for Live, a Mumble client, and a newborn log for iPhone.",
   location: "Los Angeles, California",
   email: "alaarab@gmail.com",
   emailHref: "mailto:alaarab@gmail.com",
@@ -120,6 +120,7 @@ export const projects: Project[] = [
       "Write scripts, emit .amxd files straight to your Ableton User Library. No Max GUI required.",
     links: [
       { label: "Project page", href: "/projects/m4l-builder" },
+      { label: "GitHub", href: "https://github.com/alaarab/m4l-builder" },
       { label: "PyPI", href: "https://pypi.org/project/m4l-builder/" },
     ],
     featured: true,

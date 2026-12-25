@@ -104,6 +104,10 @@ img {
   display: block;
 }
 
+@page {
+  margin: 15mm 16mm;
+}
+
 @media print {
   :root {
     color-scheme: light;
