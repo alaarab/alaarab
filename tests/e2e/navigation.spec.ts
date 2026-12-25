@@ -196,6 +196,26 @@ test("following a link opens the new page at its top, with focus on its heading"
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(from);
 });
 
+test("section links on the home page jump, and going back returns to the same spot", async ({ page }) => {
+  await page.goto("/");
+  const jumps = page.getByRole("navigation", { name: "On this page" }).getByRole("link");
+  await expect(jumps).toHaveText(["Experience", "Education", "Active projects", "Things I've made"]);
+  for (const link of await jumps.all()) {
+    await link.click();
+    const heading = page.getByRole("heading", { level: 2, name: (await link.textContent())!, exact: true });
+    await expect(heading).toBeFocused();
+    await expect(heading).toBeInViewport();
+  }
+
+  // Part-way down a section, not at its top.
+  await page.locator("#work").getByRole("link", { name: "Basis", exact: true }).scrollIntoViewIfNeeded();
+  const left = await page.evaluate(() => scrollY);
+  await page.locator("#work").getByRole("link", { name: "Basis", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Basis" })).toBeVisible();
+  await page.goBack();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(left);
+});
+
 test("the skip link can be read when it takes focus", async ({ page }) => {
   for (const path of ["/", "/projects", "/projects/mina"]) {
     await page.goto(path);

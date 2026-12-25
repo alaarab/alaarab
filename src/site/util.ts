@@ -7,3 +7,6 @@ export const projectBySlug = (slug: string | undefined): Project | undefined =>
 /** Drop the link that points back at the project's own page. */
 export const externalLinks = (p: Project) =>
   p.links.filter((l) => !l.href.startsWith("/projects/"));
+
+/** The first sentence of a summary. */
+export const oneLine = (p: Project) => p.summary.split(/(?<=\.)\s/)[0];

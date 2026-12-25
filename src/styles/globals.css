@@ -70,6 +70,7 @@ a {
 
 /* Headings take focus after navigation so reading starts there; they aren't controls. */
 h1:focus,
+h2:focus,
 main:focus {
   outline: none;
 }

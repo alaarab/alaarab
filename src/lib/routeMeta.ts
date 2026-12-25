@@ -91,7 +91,7 @@ function projectMeta(slug: string): RouteMeta | null {
     title: `${project.title} | Ala Arab`,
     description: project.summary,
     ogImage: `/og/${project.slug}.png`,
-    ogImageAlt: `${project.title}, ${project.category}`,
+    ogImageAlt: `${project.title}, by ${siteMeta.name}`,
   };
 }
 

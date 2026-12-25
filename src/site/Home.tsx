@@ -1,5 +1,5 @@
-import { type CSSProperties, type ReactNode, useEffect } from "react";
-import { Link, useLocation } from "react-router";
+import { type CSSProperties, type MouseEvent, type ReactNode, useEffect } from "react";
+import { Link, useLocation, useNavigationType } from "react-router";
 import { about, coursework, educationItems, experienceItems, interests, siteMeta } from "../data/siteContent";
 import { personJsonLd } from "../lib/personSchema";
 import type { Project } from "../types";
@@ -8,11 +8,9 @@ import { Thumb } from "./mount";
 import { activeProjects, admEra, clientAndSchool, madeProjects } from "./status";
 import { Cloth, type DividerPattern, Divider, Knot, LabelStitch, Run, StitchedWords, thread } from "./stitch";
 import { projectPath, themeFor } from "./themes";
+import { oneLine } from "./util";
 import { visuals } from "./visuals";
 import styles from "./embroidery.module.css";
-
-/** The first sentence of a summary. */
-export const oneLine = (p: Project) => p.summary.split(/(?<=\.)\s/)[0];
 
 /** Years covered by strings like "2012 to 2025", "2025 to present", "2019". */
 function span(years: string) {
@@ -71,11 +69,36 @@ export function Entries({ list }: { list: Project[] }) {
   );
 }
 
+/** Sections too far down to see from the top of the page. */
+const JUMPS = [
+  ["experience", "Experience"],
+  ["education", "Education"],
+  ["work", "Active projects"],
+  ["made", "Things I've made"],
+];
+
+/**
+ * Jump without adding #id to the address. With it there, coming back from a
+ * project returns to the top of the section, not to where you were in it.
+ */
+function jumpTo(e: MouseEvent, id: string) {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const heading = document.getElementById(`${id}-h`);
+  if (!heading) return;
+  e.preventDefault();
+  document.getElementById(id)?.scrollIntoView();
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+}
+
 export function EmbroideryHome() {
   const { hash } = useLocation();
+  const arrived = useNavigationType();
+  // The browser handles a direct link, a jump within the page, and going back to
+  // where you were. Only a link from another page of the site needs help.
   useEffect(() => {
-    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
-  }, [hash]);
+    if (hash && arrived === "PUSH") document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash, arrived]);
 
   return (
     <div className={styles.root}>
@@ -96,6 +119,12 @@ export function EmbroideryHome() {
           <Link to="/now">Now</Link>
           <Link to="/blog">Blog</Link>
           <Link to="/projects">Projects</Link>
+        </nav>
+        <nav className={styles.jump} aria-label="On this page">
+          <span aria-hidden="true">On this page:</span>
+          {JUMPS.map(([id, label]) => (
+            <a key={id} href={`#${id}`} onClick={(e) => jumpTo(e, id)}>{label}</a>
+          ))}
         </nav>
       </header>
 

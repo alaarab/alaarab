@@ -144,7 +144,20 @@
   gap: 4px 22px;
 }
 
+.jump {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 1.05rem;
+  font-style: italic;
+  text-wrap: balance;
+}
+
+.jump a {
+  margin: 0 9px;
+}
+
 .contactLine a,
+.jump a,
 .signatureLinks a,
 .pageContact a,
 .headContact a,
@@ -161,6 +174,7 @@
 /* ---------- Sections ---------- */
 
 .section {
+  scroll-margin-top: 32px;
   max-width: 1120px;
   margin: clamp(88px, 13vh, 150px) auto 0;
 }
